@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PACKAGE_NAME: Lyrics-bridge.zip
-      WINISLAND_REPO: xiaotian2333/EchoMusic-Lyrics-WinIsland
+      WINISLAND_REPO: steamdemouser001/EchoMusic-Lyrics-WinIsland
 
     steps:
       - name: Checkout
