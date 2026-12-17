@@ -14,6 +14,7 @@ import { handleSetFavorite } from './favorite.js'
 import { sendMusicData } from './musicdata.js'
 import { handleSetPlayMode, sendPlayModeState } from './playmode.js'
 import { refreshLatestSnapshot } from './snapshot.js'
+import { handleConfigSnapshot } from './serverconfig.js'
 import { nextSeq } from './state.js'
 import {
   getCurrentAudioUrl,
@@ -45,6 +46,14 @@ export function sendPluginCommand(state, action, data = {}) {
     type: 'command',
     source: 'plugin',
     payload: { action, data },
+  })
+}
+
+export function sendConfigUpdate(state, path, value) {
+  return send(state, {
+    type: 'config_update',
+    seq: nextSeq(state),
+    payload: { path, value },
   })
 }
 
@@ -359,6 +368,11 @@ export function handleMessage(state, ctx, data) {
   try {
     const msg = JSON.parse(data)
     if (msg.type === 'pong' || msg.type === 'ack') return
+
+    if (msg.type === 'config_snapshot') {
+      handleConfigSnapshot(state, msg.payload)
+      return
+    }
 
     if (msg.type === 'command') {
       const source = msg.source || 'server'

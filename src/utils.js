@@ -1,3 +1,5 @@
+import { MAX_HOVER_TO_HIDE_DELAY, MIN_HOVER_TO_HIDE_DELAY } from './constants.js'
+
 export function unwrapValue(value) {
   if (value && typeof value === 'object' && 'value' in value) return value.value
   return value
@@ -66,6 +68,18 @@ export function stripDataUrlPrefix(value) {
   const text = toText(value)
   const match = text.match(/^data:[^,]+;base64,(.*)$/i)
   return match ? match[1].trim() : text
+}
+
+// 规范化鼠标靠近隐藏的缓冲时间：保留一位小数并裁剪到服务端允许范围；非法值返回 null
+export function normalizeHoverToHideDelay(value) {
+  let numeric
+  if (typeof value === 'number') numeric = value
+  else if (typeof value === 'string') numeric = value.trim() ? Number(value) : NaN
+  else return null
+
+  if (!Number.isFinite(numeric)) return null
+  const rounded = Math.round(numeric * 10) / 10
+  return Math.min(MAX_HOVER_TO_HIDE_DELAY, Math.max(MIN_HOVER_TO_HIDE_DELAY, rounded))
 }
 
 // 规范化服务端地址：补全 ws:// 前缀并校验协议；非法时返回空串

@@ -102,6 +102,9 @@ function disposeBridge(state, ctx) {
   state.lastSentMusicDataKey = ''
   state.lastSentFavoriteStateKey = ''
   state.lastSentVolumeKey = ''
+  state.serverConfig = null
+  state.hoverToHideDelay = null
+  state.configListeners.clear()
   state.coverBase64Cache.clear()
 }
 

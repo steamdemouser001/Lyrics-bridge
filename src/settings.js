@@ -1,7 +1,15 @@
-import { DEFAULT_SERVER_URL } from './constants.js'
+import {
+  DEFAULT_HOVER_TO_HIDE_DELAY,
+  DEFAULT_SERVER_URL,
+  HOVER_TO_HIDE_DELAY_PATH,
+  HOVER_TO_HIDE_DELAY_STEP,
+  MAX_HOVER_TO_HIDE_DELAY,
+  MIN_HOVER_TO_HIDE_DELAY,
+} from './constants.js'
 import { getConfig } from './config.js'
-import { logDebug, normalizeServerUrl } from './utils.js'
-import { connect, disconnect, isWsOpen, sendPluginCommand } from './websocket.js'
+import { onConfigChange } from './serverconfig.js'
+import { logDebug, normalizeHoverToHideDelay, normalizeServerUrl } from './utils.js'
+import { connect, disconnect, isWsOpen, sendConfigUpdate, sendPluginCommand } from './websocket.js'
 
 export function defineSettings(ctx, state) {
   const SettingsPanel = {
@@ -12,6 +20,11 @@ export function defineSettings(ctx, state) {
       const autoReconnect = ref(true)
       const autoLaunch = ref(true)
       const saving = ref(false)
+      const hoverToHideDelay = ref(DEFAULT_HOVER_TO_HIDE_DELAY)
+      const stopConfigListener = onConfigChange(state, (_config, delay) => {
+        if (delay != null) hoverToHideDelay.value = delay
+      })
+      if (typeof ctx.vue.onUnmounted === 'function') ctx.vue.onUnmounted(stopConfigListener)
 
       const reload = async () => {
         try {
@@ -20,6 +33,7 @@ export function defineSettings(ctx, state) {
           autoReconnect.value = config.autoReconnect
           const savedAutoLaunch = await ctx.storage.get('autoLaunch')
           autoLaunch.value = savedAutoLaunch !== false
+          if (state.hoverToHideDelay != null) hoverToHideDelay.value = state.hoverToHideDelay
         } catch (error) {
           logDebug('读取设置失败', error)
         }
@@ -52,6 +66,26 @@ export function defineSettings(ctx, state) {
         }
       }
 
+      const applyHoverToHideDelay = () => {
+        const normalized = normalizeHoverToHideDelay(hoverToHideDelay.value)
+        if (normalized == null) {
+          ctx.toast.warning(`隐藏缓冲时间无效，需为 ${MIN_HOVER_TO_HIDE_DELAY} ~ ${MAX_HOVER_TO_HIDE_DELAY} 秒之间的数字`)
+          return
+        }
+        hoverToHideDelay.value = normalized
+        if (!isWsOpen(state)) {
+          ctx.toast.warning('未连接灵动岛，无法修改隐藏缓冲时间')
+          return
+        }
+        if (!sendConfigUpdate(state, HOVER_TO_HIDE_DELAY_PATH, normalized)) {
+          ctx.toast.warning('隐藏缓冲时间修改失败')
+          return
+        }
+        // 服务端应用后会广播 config_snapshot 校正实际生效值
+        state.hoverToHideDelay = normalized
+        ctx.toast.success('隐藏缓冲时间已更新')
+      }
+
       const openIslandSettings = () => {
         if (!isWsOpen(state)) {
           ctx.toast.warning('未连接灵动岛，无法打开设置')
@@ -65,7 +99,10 @@ export function defineSettings(ctx, state) {
       }
 
       onMounted(() => {
+        if (state.hoverToHideDelay != null) hoverToHideDelay.value = state.hoverToHideDelay
         void reload()
+        // 打开面板时主动拉取一次当前配置，避免服务端配置变更后显示过期值
+        if (isWsOpen(state)) sendPluginCommand(state, 'get_config')
       })
 
       const rowStyle = {
@@ -157,6 +194,34 @@ export function defineSettings(ctx, state) {
               autoLaunch.value = event.target.checked
             },
           }),
+        ]),
+        h('div', { style: rowStyle }, [
+          h('div', null, [
+            h('div', { style: labelStyle }, '隐藏缓冲时间(s)'),
+            h('div', { style: descriptionStyle }, `鼠标靠近灵动岛一定范围后，等待该时间才隐藏（${MIN_HOVER_TO_HIDE_DELAY} ~ ${MAX_HOVER_TO_HIDE_DELAY} 秒）`),
+          ]),
+          h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
+            h('input', {
+              type: 'number',
+              min: MIN_HOVER_TO_HIDE_DELAY,
+              max: MAX_HOVER_TO_HIDE_DELAY,
+              step: HOVER_TO_HIDE_DELAY_STEP,
+              value: hoverToHideDelay.value,
+              disabled: saving.value,
+              style: { ...inputStyle, width: '110px', textAlign: 'center' },
+              onInput: (event) => {
+                hoverToHideDelay.value = event.target.value
+              },
+              onKeydown: (event) => {
+                if (event.key === 'Enter') applyHoverToHideDelay()
+              },
+            }),
+            h('button', {
+              type: 'button',
+              style: secondaryButtonStyle,
+              onClick: applyHoverToHideDelay,
+            }, '应用'),
+          ]),
         ]),
         h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '14px' } }, [
           h('button', {
