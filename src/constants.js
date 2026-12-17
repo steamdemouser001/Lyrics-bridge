@@ -18,9 +18,9 @@ export const UPLOAD_TIMEOUT_MS = 120000
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 // 启动时等待首次连接结果的最长时间，超时或未连上才拉起辅助进程，避免重复实例
 export const HELPER_LAUNCH_WAIT_MS = 3000
-// 鼠标靠近隐藏缓冲时间（对应服务端配置 hover_to_hide_delay，单位秒）
-export const HOVER_TO_HIDE_DELAY_PATH = 'hover_to_hide_delay'
-export const MIN_HOVER_TO_HIDE_DELAY = 0.2
-export const MAX_HOVER_TO_HIDE_DELAY = 3
-export const HOVER_TO_HIDE_DELAY_STEP = 0.1
-export const DEFAULT_HOVER_TO_HIDE_DELAY = 0.5
+// 鼠标靠近隐藏的“隐藏前等待时间”（对应服务端配置 hover_to_hide_enter_delay，单位秒）
+export const HOVER_TO_HIDE_ENTER_DELAY_PATH = 'hover_to_hide_enter_delay'
+export const MIN_HOVER_TO_HIDE_ENTER_DELAY = 0
+export const MAX_HOVER_TO_HIDE_ENTER_DELAY = 3
+export const HOVER_TO_HIDE_ENTER_DELAY_STEP = 0.1
+export const DEFAULT_HOVER_TO_HIDE_ENTER_DELAY = 0

@@ -28,7 +28,7 @@ export function createState() {
     lastServerSeekTriggered: false,
     serverSeekClearTimer: null,
     serverConfig: null,
-    hoverToHideDelay: null,
+    hoverToHideEnterDelay: null,
     configListeners: new Set(),
     helperPids: [],
     disposed: false,

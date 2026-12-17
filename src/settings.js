@@ -1,14 +1,14 @@
 import {
-  DEFAULT_HOVER_TO_HIDE_DELAY,
+  DEFAULT_HOVER_TO_HIDE_ENTER_DELAY,
   DEFAULT_SERVER_URL,
-  HOVER_TO_HIDE_DELAY_PATH,
-  HOVER_TO_HIDE_DELAY_STEP,
-  MAX_HOVER_TO_HIDE_DELAY,
-  MIN_HOVER_TO_HIDE_DELAY,
+  HOVER_TO_HIDE_ENTER_DELAY_PATH,
+  HOVER_TO_HIDE_ENTER_DELAY_STEP,
+  MAX_HOVER_TO_HIDE_ENTER_DELAY,
+  MIN_HOVER_TO_HIDE_ENTER_DELAY,
 } from './constants.js'
 import { getConfig } from './config.js'
 import { onConfigChange } from './serverconfig.js'
-import { logDebug, normalizeHoverToHideDelay, normalizeServerUrl } from './utils.js'
+import { logDebug, normalizeHoverToHideEnterDelay, normalizeServerUrl } from './utils.js'
 import { connect, disconnect, isWsOpen, sendConfigUpdate, sendPluginCommand } from './websocket.js'
 
 export function defineSettings(ctx, state) {
@@ -20,9 +20,9 @@ export function defineSettings(ctx, state) {
       const autoReconnect = ref(true)
       const autoLaunch = ref(true)
       const saving = ref(false)
-      const hoverToHideDelay = ref(DEFAULT_HOVER_TO_HIDE_DELAY)
+      const hoverToHideEnterDelay = ref(DEFAULT_HOVER_TO_HIDE_ENTER_DELAY)
       const stopConfigListener = onConfigChange(state, (_config, delay) => {
-        if (delay != null) hoverToHideDelay.value = delay
+        if (delay != null) hoverToHideEnterDelay.value = delay
       })
       if (typeof ctx.vue.onUnmounted === 'function') ctx.vue.onUnmounted(stopConfigListener)
 
@@ -33,7 +33,7 @@ export function defineSettings(ctx, state) {
           autoReconnect.value = config.autoReconnect
           const savedAutoLaunch = await ctx.storage.get('autoLaunch')
           autoLaunch.value = savedAutoLaunch !== false
-          if (state.hoverToHideDelay != null) hoverToHideDelay.value = state.hoverToHideDelay
+          if (state.hoverToHideEnterDelay != null) hoverToHideEnterDelay.value = state.hoverToHideEnterDelay
         } catch (error) {
           logDebug('读取设置失败', error)
         }
@@ -66,24 +66,24 @@ export function defineSettings(ctx, state) {
         }
       }
 
-      const applyHoverToHideDelay = () => {
-        const normalized = normalizeHoverToHideDelay(hoverToHideDelay.value)
+      const applyHoverToHideEnterDelay = () => {
+        const normalized = normalizeHoverToHideEnterDelay(hoverToHideEnterDelay.value)
         if (normalized == null) {
-          ctx.toast.warning(`隐藏缓冲时间无效，需为 ${MIN_HOVER_TO_HIDE_DELAY} ~ ${MAX_HOVER_TO_HIDE_DELAY} 秒之间的数字`)
+          ctx.toast.warning(`隐藏前等待时间无效，需为 ${MIN_HOVER_TO_HIDE_ENTER_DELAY} ~ ${MAX_HOVER_TO_HIDE_ENTER_DELAY} 秒之间的数字`)
           return
         }
-        hoverToHideDelay.value = normalized
+        hoverToHideEnterDelay.value = normalized
         if (!isWsOpen(state)) {
-          ctx.toast.warning('未连接灵动岛，无法修改隐藏缓冲时间')
+          ctx.toast.warning('未连接灵动岛，无法修改隐藏前等待时间')
           return
         }
-        if (!sendConfigUpdate(state, HOVER_TO_HIDE_DELAY_PATH, normalized)) {
-          ctx.toast.warning('隐藏缓冲时间修改失败')
+        if (!sendConfigUpdate(state, HOVER_TO_HIDE_ENTER_DELAY_PATH, normalized)) {
+          ctx.toast.warning('隐藏前等待时间修改失败')
           return
         }
         // 服务端应用后会广播 config_snapshot 校正实际生效值
-        state.hoverToHideDelay = normalized
-        ctx.toast.success('隐藏缓冲时间已更新')
+        state.hoverToHideEnterDelay = normalized
+        ctx.toast.success('隐藏前等待时间已更新')
       }
 
       const openIslandSettings = () => {
@@ -99,7 +99,7 @@ export function defineSettings(ctx, state) {
       }
 
       onMounted(() => {
-        if (state.hoverToHideDelay != null) hoverToHideDelay.value = state.hoverToHideDelay
+        if (state.hoverToHideEnterDelay != null) hoverToHideEnterDelay.value = state.hoverToHideEnterDelay
         void reload()
         // 打开面板时主动拉取一次当前配置，避免服务端配置变更后显示过期值
         if (isWsOpen(state)) sendPluginCommand(state, 'get_config')
@@ -197,29 +197,29 @@ export function defineSettings(ctx, state) {
         ]),
         h('div', { style: rowStyle }, [
           h('div', null, [
-            h('div', { style: labelStyle }, '隐藏缓冲时间(s)'),
-            h('div', { style: descriptionStyle }, `鼠标靠近灵动岛一定范围后，等待该时间才隐藏（${MIN_HOVER_TO_HIDE_DELAY} ~ ${MAX_HOVER_TO_HIDE_DELAY} 秒）`),
+            h('div', { style: labelStyle }, '隐藏前等待时间(s)'),
+            h('div', { style: descriptionStyle }, `鼠标靠近灵动岛一定范围后，等待该时间才隐藏（${MIN_HOVER_TO_HIDE_ENTER_DELAY} ~ ${MAX_HOVER_TO_HIDE_ENTER_DELAY} 秒，0 为立即隐藏）`),
           ]),
           h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
             h('input', {
               type: 'number',
-              min: MIN_HOVER_TO_HIDE_DELAY,
-              max: MAX_HOVER_TO_HIDE_DELAY,
-              step: HOVER_TO_HIDE_DELAY_STEP,
-              value: hoverToHideDelay.value,
+              min: MIN_HOVER_TO_HIDE_ENTER_DELAY,
+              max: MAX_HOVER_TO_HIDE_ENTER_DELAY,
+              step: HOVER_TO_HIDE_ENTER_DELAY_STEP,
+              value: hoverToHideEnterDelay.value,
               disabled: saving.value,
               style: { ...inputStyle, width: '110px', textAlign: 'center' },
               onInput: (event) => {
-                hoverToHideDelay.value = event.target.value
+                hoverToHideEnterDelay.value = event.target.value
               },
               onKeydown: (event) => {
-                if (event.key === 'Enter') applyHoverToHideDelay()
+                if (event.key === 'Enter') applyHoverToHideEnterDelay()
               },
             }),
             h('button', {
               type: 'button',
               style: secondaryButtonStyle,
-              onClick: applyHoverToHideDelay,
+              onClick: applyHoverToHideEnterDelay,
             }, '应用'),
           ]),
         ]),
